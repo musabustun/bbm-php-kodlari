@@ -1,0 +1,6 @@
+{
+  "no": 7,
+  "ad": "Metin Araçları",
+  "aciklama": "Yazılan metnin karakter ve kelime sayısını bulur, büyük/küçük harfe çevirir, ünlüleri sayar ve her kelime için büyük ünlü uyumunu kontrol eder.",
+  "konular": ["strlen() ve mb_strlen()", "strtoupper(), ucwords(), mb_ fonksiyonları", "strpos(), substr_count()", "Büyük ünlü uyumu (PDF Program 14)", "String değişkenler (PDF)"]
+}

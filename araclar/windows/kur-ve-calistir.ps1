@@ -27,6 +27,12 @@
 
 .PARAMETER AnimasyonYok
     Açılıştaki M / MUSAB animasyonunu atlar.
+
+.PARAMETER Uygulamalar
+    Menüyü atlayıp kurulacakları seçer: "1,3,5" ya da "hepsi" ("k" PDF kataloğunu ekler).
+
+.PARAMETER Katalog
+    PDF örnek kataloğunu (87 örnek) menüde seçili getirir.
 #>
 [CmdletBinding()]
 param(
@@ -40,7 +46,11 @@ param(
 
     [switch]$Demo,
 
-    [switch]$AnimasyonYok
+    [switch]$AnimasyonYok,
+
+    [string]$Uygulamalar = '',
+
+    [switch]$Katalog
 )
 
 Set-StrictMode -Version 2.0
@@ -178,7 +188,7 @@ function Ciz {
     $script:Cerceve = @()
 
     Satir @('  ╔' + ('═' * $ic) + '╗', 'Cyan')
-    Satir-Kutu 'PHP KODLARI  ·  Kurulum ve Çalıştırma' 'White' $ic
+    Satir-Kutu 'PHP UYGULAMALARI  ·  Kurulum ve Çalıştırma' 'White' $ic
     Satir-Kutu "Bulut Bilişim Mimarileri Ödevi  ·  Hazırlayan: $HAZIRLAYAN" 'Gray' $ic
     Satir @('  ╚' + ('═' * $ic) + '╝', 'Cyan')
     if ($Demo) { Satir @('  DEMO — hiçbir şey kurulmaz ya da değiştirilmez, yalnızca görünüm gösterilir', 'Magenta') }
@@ -530,7 +540,7 @@ function Test-BosAlan([string]$Klasor) {
 # ---------------------------------------------------------------- Klasörler
 function Get-ProjeKoku {
     $kok = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).ProviderPath.TrimEnd('\')
-    foreach ($g in @('index.php', 'goster.php', 'inc\katalog.php', 'ornekler')) {
+    foreach ($g in @('index.php', 'assets\stil.css', 'uygulamalar\ortak\ust.php')) {
         if (-not (Test-Path -LiteralPath (Join-Path $kok $g))) {
             if ($kok -match '\\Temp\\|\\Rar\$|\\7z') {
                 throw "Proje dosyaları eksik: zip dosyasının İÇİNDEN çalıştırıyorsunuz.`nÖnce zip'e sağ tıklayın -> 'Tümünü ayıkla', sonra çıkan klasördeki BASLAT.bat'a çift tıklayın."
@@ -553,16 +563,174 @@ function Get-CalismaKlasoru {
     throw 'Yazılabilir bir çalışma klasörü bulunamadı (LOCALAPPDATA, C:\bbm-php ve TEMP denendi).'
 }
 
-function Copy-Proje([string]$Kaynak, [string]$Hedef) {
-    Adim 'Proje dosyaları kopyalanıyor'
-    Bilgi "$Kaynak -> $Hedef"
+# ================================================================ UYGULAMA SEÇİMİ
+$script:SiteKok = $null
+$script:Secim = @()
+
+# uygulamalar\*\bilgi.json dosyalarından menü listesini kurar (+ isteğe bağlı PDF kataloğu)
+function Get-UygulamaListesi {
+    $liste = @()
+    foreach ($dosya in @(Get-ChildItem -Path (Join-Path $script:ProjeKok 'uygulamalar\*\bilgi.json') -ErrorAction SilentlyContinue)) {
+        $klasorAdi = Split-Path -Leaf (Split-Path -Parent $dosya.FullName)
+        if ($klasorAdi -eq 'ortak') { continue }
+        try { $b = Get-Content -LiteralPath $dosya.FullName -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
+        $liste += [pscustomobject]@{ No = [int]$b.no; Ad = [string]$b.ad; Aciklama = [string]$b.aciklama; Klasor = $klasorAdi; Katalog = $false; Secili = $true }
+    }
+    $liste = @($liste | Sort-Object No)
+    if (Test-Path -LiteralPath (Join-Path $script:ProjeKok 'katalog.php')) {
+        $liste += [pscustomobject]@{ No = 0; Ad = 'PDF Örnek Kataloğu'; Aciklama = "php_kodlar.pdf'teki 87 örnek (isteğe bağlı)"; Klasor = ''; Katalog = $true; Secili = [bool]$Katalog }
+    }
+    return $liste
+}
+
+function Get-SecimOzeti {
+    $uygulamaSayisi = @($script:Secim | Where-Object { -not $_.Katalog }).Count
+    $metin = "$uygulamaSayisi uygulama"
+    if (@($script:Secim | Where-Object { $_.Katalog }).Count -gt 0) { $metin += ' + PDF kataloğu' }
+    return $metin
+}
+
+# -Uygulamalar "1,3,5" | "hepsi" | "1 4 k" parametresini uygular
+function Set-ParametreSecimi($Liste) {
+    $deger = $Uygulamalar.Trim().ToLower()
+    $hepsi = @('hepsi', 'tumu', 'tümü', 'all', '*') -contains $deger
+    foreach ($u in $Liste) { if (-not $u.Katalog) { $u.Secili = $hepsi } }
+    if ($hepsi) { return }
+    foreach ($parca in ($deger -split '[,; ]+')) {
+        if (-not $parca) { continue }
+        if (@('k', 'katalog') -contains $parca) {
+            foreach ($u in $Liste) { if ($u.Katalog) { $u.Secili = $true } }
+        } elseif ($parca -match '^\d+$') {
+            foreach ($u in $Liste) { if (-not $u.Katalog -and $u.No -eq [int]$parca) { $u.Secili = $true } }
+        } else {
+            Uyari "Tanınmayan seçim atlandı: $parca"
+        }
+    }
+}
+
+function Test-EtkilesimliKonsol {
+    try { return [Environment]::UserInteractive -and -not [Console]::IsInputRedirected } catch { return $false }
+}
+
+function Ciz-Menu($Liste, [int]$Imlec, [string]$Mesaj) {
+    $W = Get-Genislik
+    $ic = $W - 4
+    $script:Cerceve = @()
+    Satir @('  ╔' + ('═' * $ic) + '╗', 'Cyan')
+    Satir-Kutu 'PHP UYGULAMALARI  ·  Kurulum ve Çalıştırma' 'White' $ic
+    Satir-Kutu "Bulut Bilişim Mimarileri Ödevi  ·  Hazırlayan: $HAZIRLAYAN" 'Gray' $ic
+    Satir @('  ╚' + ('═' * $ic) + '╝', 'Cyan')
+    if ($Demo) { Satir @('  DEMO — hiçbir şey kurulmaz ya da değiştirilmez, yalnızca görünüm gösterilir', 'Magenta') }
+    Satir @('')
+    Satir @('  KURULACAK UYGULAMALARI SEÇİN', 'White')
+    Satir @('  ↑ ↓ ', 'Cyan', 'gez   ', 'DarkGray', 'Boşluk ', 'Cyan', 'seç/bırak   ', 'DarkGray', '1-9, 0 ', 'Cyan', 'numarayla   ', 'DarkGray', 'A ', 'Cyan', 'tümü   ', 'DarkGray', 'Enter ', 'Cyan', 'kur', 'DarkGray')
+    Satir @('')
+    for ($i = 0; $i -lt $Liste.Count; $i++) {
+        $u = $Liste[$i]
+        if ($u.Katalog) { Satir @('') }
+        $imlecIsareti = '   '
+        if ($i -eq $Imlec) { $imlecIsareti = ' ► ' }
+        $kutu = '[ ]'
+        $kutuRenk = 'DarkGray'
+        if ($u.Secili) { $kutu = '[x]'; $kutuRenk = 'Green' }
+        $no = '{0:D2}' -f $u.No
+        if ($u.Katalog) { $no = ' K' }
+        $adRenk = 'DarkGray'
+        if ($i -eq $Imlec) { $adRenk = 'Cyan' } elseif ($u.Secili) { $adRenk = 'White' }
+        Satir @(' ', 'Gray', $imlecIsareti, 'Cyan', $kutu, $kutuRenk, "  $no  ", 'DarkGray', (Kes $u.Ad 24).PadRight(25), $adRenk, $u.Aciklama, 'DarkGray')
+    }
+    $sayi = @($Liste | Where-Object { $_.Secili -and -not $_.Katalog }).Count
+    $katalogEk = ''
+    if (@($Liste | Where-Object { $_.Secili -and $_.Katalog }).Count -gt 0) { $katalogEk = ' + PDF kataloğu' }
+    Satir @('')
+    Satir @('  Seçili: ', 'Gray', "$sayi uygulama$katalogEk", 'Green')
+    if ($Mesaj) { Satir @('  ' + $Mesaj, 'Red') }
+    Write-Cerceve $W
+}
+
+function Read-MenuSecimi($Liste) {
+    $imlec = 0
+    $mesaj = ''
+    while ($true) {
+        Ciz-Menu $Liste $imlec $mesaj
+        $mesaj = ''
+        $tus = [Console]::ReadKey($true)
+        $karakter = [string]$tus.KeyChar
+        if ($tus.Key -eq 'UpArrow') {
+            $imlec = ($imlec - 1 + $Liste.Count) % $Liste.Count
+        } elseif ($tus.Key -eq 'DownArrow') {
+            $imlec = ($imlec + 1) % $Liste.Count
+        } elseif ($tus.Key -eq 'Spacebar') {
+            $Liste[$imlec].Secili = -not $Liste[$imlec].Secili
+        } elseif ($tus.Key -eq 'Enter') {
+            if (@($Liste | Where-Object { $_.Secili -and -not $_.Katalog }).Count -gt 0 -or @($Liste | Where-Object { $_.Secili }).Count -gt 0) { return }
+            $mesaj = 'En az bir uygulama seçin.'
+        } elseif ($karakter -match '^[aA]$') {
+            $hepsiSecilsin = @($Liste | Where-Object { -not $_.Katalog -and -not $_.Secili }).Count -gt 0
+            foreach ($u in $Liste) { if (-not $u.Katalog) { $u.Secili = $hepsiSecilsin } }
+        } elseif ($karakter -match '^[kK]$') {
+            foreach ($u in $Liste) { if ($u.Katalog) { $u.Secili = -not $u.Secili } }
+        } elseif ($karakter -match '^\d$') {
+            $no = [int]$karakter
+            if ($no -eq 0) { $no = 10 }
+            for ($i = 0; $i -lt $Liste.Count; $i++) {
+                if (-not $Liste[$i].Katalog -and $Liste[$i].No -eq $no) { $Liste[$i].Secili = -not $Liste[$i].Secili; $imlec = $i }
+            }
+        }
+    }
+}
+
+function Select-Uygulamalar {
+    $liste = @(Get-UygulamaListesi)
+    if ($liste.Count -eq 0) { throw 'uygulamalar klasöründe hiç uygulama bulunamadı.' }
+    if ($Uygulamalar) {
+        Set-ParametreSecimi $liste
+    } elseif (Test-EtkilesimliKonsol) {
+        Read-MenuSecimi $liste
+    } else {
+        Bilgi 'Etkileşimsiz pencere: tüm uygulamalar kurulacak.'
+    }
+    $secilen = @($liste | Where-Object { $_.Secili })
+    if ($secilen.Count -eq 0) { throw "Hiç uygulama seçilmedi.`n-Uygulamalar parametresini kontrol edin (ör. -Uygulamalar 1,3,5)." }
+    return $secilen
+}
+
+function Copy-Klasor([string]$Kaynak, [string]$Hedef, [switch]$Ayna) {
     if (-not (Test-Path -LiteralPath $Hedef)) { New-Item -ItemType Directory -Path $Hedef -Force | Out-Null }
-    $sonuc = Invoke-Yerel 'robocopy.exe' @($Kaynak, $Hedef, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XF', 'php-*-Win32-*.zip')
+    $kip = '/E'
+    if ($Ayna) { $kip = '/MIR' }   # hedefte kaynakta olmayan dosyaları da siler (yalnızca bize ait klasörlerde)
+    $sonuc = Invoke-Yerel 'robocopy.exe' @($Kaynak, $Hedef, $kip, '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
     if ($sonuc.Kod -ge 8 -or $sonuc.Kod -lt 0) {
-        # robocopy yoksa ya da başarısızsa PowerShell ile kopyala
+        # robocopy yoksa ya da başarısızsa PowerShell ile kopyala; ayna kipinde önce eski içeriği temizle
+        if ($Ayna) { Get-ChildItem -LiteralPath $Hedef -Force | Remove-Item -Recurse -Force }
         Copy-Item -Path (Join-Path $Kaynak '*') -Destination $Hedef -Recurse -Force
     }
-    Set-Content -LiteralPath (Join-Path $Hedef $ISARET_DOSYASI) -Value 'Bu klasor BASLAT.bat tarafindan olusturuldu.'
+}
+
+# Yalnızca seçilen uygulamalardan oluşan siteyi çalışma klasöründe hazırlar
+function Build-Site($Secim) {
+    $kok = $script:ProjeKok
+    $site = Join-Path $script:Calisma 'site'
+    if (Test-Path -LiteralPath $site) {
+        try { Remove-Item -LiteralPath $site -Recurse -Force } catch { $site = Join-Path $script:Calisma ('site-' + (Get-Random)) }
+    }
+    New-Item -ItemType Directory -Path (Join-Path $site 'uygulamalar') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $kok 'index.php') -Destination $site
+    Copy-Klasor (Join-Path $kok 'assets') (Join-Path $site 'assets')
+    Copy-Klasor (Join-Path $kok 'uygulamalar\ortak') (Join-Path $site 'uygulamalar\ortak')
+    foreach ($u in $Secim) {
+        if ($u.Katalog) {
+            foreach ($d in 'katalog.php', 'goster.php') { Copy-Item -LiteralPath (Join-Path $kok $d) -Destination $site }
+            Copy-Klasor (Join-Path $kok 'inc') (Join-Path $site 'inc')
+            Copy-Klasor (Join-Path $kok 'ornekler') (Join-Path $site 'ornekler')
+            Bilgi '+ PDF Örnek Kataloğu'
+        } else {
+            Copy-Klasor (Join-Path $kok "uygulamalar\$($u.Klasor)") (Join-Path $site "uygulamalar\$($u.Klasor)")
+            Bilgi ('+ {0:D2} {1}' -f $u.No, $u.Ad)
+        }
+    }
+    Set-Content -LiteralPath (Join-Path $site $ISARET_DOSYASI) -Value 'Bu klasor BASLAT.bat tarafindan olusturuldu.'
+    return $site
 }
 
 # ---------------------------------------------------------------- Ağ ve sunucu kontrolleri
@@ -893,8 +1061,6 @@ function Get-ApachePortu([string]$Xampp) {
 }
 
 function Get-HtdocsHedefi([string]$Htdocs) {
-    # Proje zaten htdocs içinden çalıştırılıyorsa kopyalamaya gerek yok
-    if ((Split-Path -Parent $script:ProjeKok) -eq $Htdocs.TrimEnd('\')) { return Split-Path -Leaf $script:ProjeKok }
     for ($i = 1; $i -le 9; $i++) {
         $ad = $PROJE_ADI
         if ($i -gt 1) { $ad = "$PROJE_ADI-$i" }
@@ -914,8 +1080,9 @@ function Start-XamppModu([string]$Xampp, $Php) {
 
     $ad = Get-HtdocsHedefi $htdocs
     $hedef = Join-Path $htdocs $ad
-    if ($hedef.TrimEnd('\') -ne $script:ProjeKok) { Copy-Proje $script:ProjeKok $hedef }
-    Tamam "Proje htdocs'ta: $hedef"
+    Adim "Site htdocs'a kopyalanıyor"
+    Copy-Klasor $script:SiteKok $hedef -Ayna
+    Tamam "Site htdocs'ta: $hedef"
     Set-Adim 'php' 'tamam' "XAMPP PHP $($Php.Surum)"
     Set-Adim 'vc' 'tamam' "yüklü ($($Php.Vc))"
 
@@ -955,6 +1122,7 @@ function Start-XamppModu([string]$Xampp, $Php) {
     Open-Tarayici $url
     Show-Basari @(
         @('Adres', $url, 'Green'),
+        @('Uygulamalar', (Get-SecimOzeti)),
         @('PHP', "$($Php.Surum) (XAMPP)"),
         @('Dosyalar', $hedef),
         @('Sunucu', 'Apache arka planda çalışmaya devam eder'),
@@ -979,14 +1147,7 @@ function Get-SonIstekler([string]$Dosya) {
 }
 
 function Start-DahiliSunucu($Php) {
-    $kok = $script:ProjeKok
-    if ($kok.StartsWith('\\') -or -not (Test-AsciiYol $kok)) {
-        # Ağ klasörü ya da Türkçe karakterli yol: yerel ve sade bir kopyadan çalıştır
-        Uyari 'Proje ağ klasöründe ya da Türkçe karakterli bir yolda; yerel kopyadan çalıştırılacak.'
-        $kopya = Join-Path $script:Calisma 'site'
-        Copy-Proje $kok $kopya
-        $kok = $kopya
-    }
+    $kok = $script:SiteKok   # yalnızca seçilen uygulamalardan oluşan site
 
     Set-Adim 'sunucu' 'suruyor'
     Adim 'Boş port aranıyor'
@@ -1010,6 +1171,7 @@ function Start-DahiliSunucu($Php) {
 
     Show-Basari @(
         @('Adres', $url, 'Green'),
+        @('Uygulamalar', (Get-SecimOzeti)),
         @('PHP', "$($Php.Surum)  ($($Php.Exe))"),
         @('Dosyalar', $kok),
         @('Kapatmak', 'Bu pencereyi kapatın ya da Ctrl+C', 'Yellow')
@@ -1053,6 +1215,27 @@ function Start-Demo {
     Bekle 0.6
     Set-Adim 'ortam' 'tamam' 'Win 10.0.22631 · x64 · yönetici: hayır'
 
+    Set-Adim 'secim' 'suruyor'
+    Adim 'Uygulama seçimi bekleniyor'
+    $liste = @()
+    try { $script:ProjeKok = Get-ProjeKoku; $liste = @(Get-UygulamaListesi) } catch { }
+    if ($liste.Count -eq 0) {
+        foreach ($ad in 'Not Hesaplama', 'Hesap Makinesi', 'Alışveriş Hesaplayıcı', 'Yaş ve Burç', 'Sayı Analizi') {
+            $liste += [pscustomobject]@{ No = $liste.Count + 1; Ad = $ad; Aciklama = ''; Klasor = ''; Katalog = $false; Secili = $true }
+        }
+    }
+    $imlec = 0
+    foreach ($hamle in 'bekle', 'asagi', 'asagi', 'bosluk', 'asagi', 'asagi', 'asagi', 'bosluk', 'bekle', 'bekle') {
+        Ciz-Menu $liste $imlec ''
+        Start-Sleep -Milliseconds 500
+        if ($hamle -eq 'asagi' -and $imlec -lt $liste.Count - 1) { $imlec++ }
+        if ($hamle -eq 'bosluk') { $liste[$imlec].Secili = -not $liste[$imlec].Secili }
+    }
+    $script:Secim = @($liste | Where-Object { $_.Secili })
+    Set-Adim 'secim' 'tamam' (Get-SecimOzeti)
+    Adim 'Seçilen uygulamalarla site hazırlanıyor'
+    Bekle 0.8
+
     Set-Adim 'xampp' 'suruyor'
     Adim 'XAMPP aranıyor (tüm sürücüler ve kayıt defteri)'
     Bekle 1.2
@@ -1090,13 +1273,14 @@ function Start-Demo {
 
     Show-Basari @(
         @('Adres', 'http://127.0.0.1:8000/', 'Green'),
+        @('Uygulamalar', (Get-SecimOzeti)),
         @('PHP', '8.5.13  (C:\Users\ogrenci\AppData\Local\bbm-php\php\php.exe)'),
-        @('Dosyalar', 'C:\Users\ogrenci\Desktop\bbm'),
+        @('Dosyalar', 'C:\Users\ogrenci\AppData\Local\bbm-php\site'),
         @('Kapatmak', 'Bu pencereyi kapatın ya da Ctrl+C', 'Yellow')
     )
-    $ornek = @('GET /', 'GET /assets/stil.css', 'GET /goster.php?o=1-temel/echo', 'GET /ornekler/1-temel/echo.php',
-               'GET /goster.php?o=3-kosullar/not-dagilimi', 'GET /ornekler/3-kosullar/not-dagilimi.php',
-               'GET /goster.php?o=6-formlar/kanyonlar', 'GET /ornekler/6-formlar/kanyonlar.php', 'GET /favicon.ico')
+    $ornek = @('GET /', 'GET /assets/stil.css', 'GET /uygulamalar/01-not-hesaplama/', 'POST /uygulamalar/01-not-hesaplama/',
+               'GET /uygulamalar/05-sayi-analizi/', 'POST /uygulamalar/05-sayi-analizi/',
+               'GET /uygulamalar/08-gezi-rehberi/?sehir=2', 'GET /uygulamalar/08-gezi-rehberi/resimler/koprulu.jpg', 'GET /favicon.ico')
     $script:Istekler = @()
     foreach ($yol in $ornek) {
         Start-Sleep -Milliseconds 700
@@ -1112,6 +1296,7 @@ function Main {
     Initialize-Ekran
     Show-Acilis
     Add-Adim 'ortam'    'Ortam kontrolü'
+    Add-Adim 'secim'    'Uygulama seçimi'
     Add-Adim 'xampp'    'XAMPP / Apache'
     Add-Adim 'php'      'PHP'
     Add-Adim 'vc'       'Visual C++ çalışma zamanı'
@@ -1133,6 +1318,15 @@ function Main {
     Bilgi "Çalışma klasörü: $script:Calisma"
     $mimari = Get-Mimari
     Set-Adim 'ortam' 'tamam' (Get-OrtamOzeti $mimari)
+
+    Set-Adim 'secim' 'suruyor'
+    Adim 'Kurulacak uygulamalar seçiliyor'
+    $script:Secim = Select-Uygulamalar
+    Set-Adim 'secim' 'suruyor' (Get-SecimOzeti)
+    Adim 'Seçilen uygulamalarla site hazırlanıyor'
+    $script:SiteKok = Build-Site $script:Secim
+    Tamam "Site hazır: $script:SiteKok"
+    Set-Adim 'secim' 'tamam' (Get-SecimOzeti)
 
     $xampp = $null
     if ($Mod -eq 'Dahili') {

@@ -1,0 +1,6 @@
+{
+  "no": 9,
+  "ad": "Öğrenci Listesi",
+  "aciklama": "Öğrenci dizisini bölüme, ortalamaya ve isme göre süzer, sıralar; fakülte tablosunda öğretim elemanı başına öğrenci sayısını hesaplar.",
+  "konular": ["Çok boyutlu (ilişkisel) diziler", "foreach, count(), array_sum()", "usort() ile sıralama", "Program 13, 15, 16 (PDF)", "$_GET ile filtre"]
+}

@@ -10,7 +10,7 @@ $anahtar = (string) ($_GET['o'] ?? '');
 if (!isset($liste[$anahtar])) {
     http_response_code(404);
     ust('Bulunamadı');
-    echo '<p class="hata">Böyle bir örnek yok. <a href="index.php">Ana sayfaya dön</a></p>';
+    echo '<p class="hata">Böyle bir örnek yok. <a href="katalog.php">Kataloğa dön</a></p>';
     alt();
     exit;
 }
@@ -34,7 +34,7 @@ ust($ornek['baslik'], $gezinme);
 ?>
 <div class="renk-<?= $renk ?>">
   <div class="ornek-bas">
-    <nav class="yol"><a href="index.php">Tüm örnekler</a> <span>/</span> <span class="etiket-bolum"><?= e($ornek['bolum']) ?></span></nav>
+    <nav class="yol"><a href="index.php">Ana sayfa</a> <span>/</span> <a href="katalog.php">PDF örnekleri</a> <span>/</span> <span class="etiket-bolum"><?= e($ornek['bolum']) ?></span></nav>
     <h1><?= e($ornek['baslik']) ?></h1>
     <?php if (!empty($ornek['aciklama'])): ?><p class="aciklama"><?= not_bicimle($ornek['aciklama']) ?></p><?php endif; ?>
     <?php if (!empty($ornek['not'])): ?>

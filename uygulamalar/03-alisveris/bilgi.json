@@ -1,0 +1,6 @@
+{
+  "no": 3,
+  "ad": "Alışveriş Hesaplayıcı",
+  "aciklama": "Ürün türüne göre KDV ekler; hafta sonu %10 ve 150 TL üstü %20 indirim uygulayıp fiş çıkarır.",
+  "konular": ["select (liste kutusu)", "switch / case", "date(\"N\") ile gün", "if ile indirim", "KDV ve Alışveriş indirimi (PDF)"]
+}

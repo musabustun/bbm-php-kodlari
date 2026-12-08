@@ -1,0 +1,6 @@
+{
+  "no": 6,
+  "ad": "Döngü Atölyesi",
+  "aciklama": "Seçilen sayıya göre renkli çarpım tablosu, büyüyüp küçülen yazı piramidi ve aralıktaki katları döngülerle üretir.",
+  "konular": ["İç içe for döngüleri", "while döngüsü", "Tablo ile listeleme", "Yazı boyutu döngüsü (PDF Program 5-6)", "3'e bölünenler tablosu (PDF Program 17)"]
+}

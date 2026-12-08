@@ -1,0 +1,6 @@
+{
+  "no": 4,
+  "ad": "Yaş ve Burç",
+  "aciklama": "Doğum tarihinden yaşı, yaşanan gün sayısını, doğulan günü, burcu ve doğum gününe kalan süreyi bulur.",
+  "konular": ["date(), mktime(), checkdate()", "switch / case", "Dizi ile gün ve ay adları", "if / elseif", "Doğum yılı ve yaş (PDF)"]
+}

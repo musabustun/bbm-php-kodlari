@@ -8,6 +8,8 @@ rem              BASLAT.bat -Mod Xampp    (yalnizca XAMPP/Apache)
 rem              BASLAT.bat -Port 8080    (dahili sunucu portu)
 rem              BASLAT.bat -Demo         (sadece gorunum, hicbir sey kurmaz)
 rem              BASLAT.bat -AnimasyonYok (acilis animasyonunu atla)
+rem              BASLAT.bat -Uygulamalar 1,3,5   (menusuz secim; "hepsi" ya da "k" = katalog)
+rem              BASLAT.bat -Katalog      (PDF katalogunu da sec)
 rem ==================================================================
 setlocal
 title PHP Kodlari - Kurulum ve Calistirma - Musab Ustun

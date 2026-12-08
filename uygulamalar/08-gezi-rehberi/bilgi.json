@@ -1,0 +1,6 @@
+{
+  "no": 8,
+  "ad": "Gezi Rehberi",
+  "aciklama": "Şehir seçince meşhur ürününü, ülke ve kanyon seçince kanyonun resmini gösteren iki adımlı rehber.",
+  "konular": ["select ve $_GET", "isset()", "switch / case", "İç içe (çok boyutlu) diziler", "Şehir ve Kanyon örnekleri (PDF)"]
+}

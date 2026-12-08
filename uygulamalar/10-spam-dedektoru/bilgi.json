@@ -1,0 +1,6 @@
+{
+  "no": 10,
+  "ad": "Spam Dedektörü",
+  "aciklama": "E-posta konusu ve metnindeki şüpheli ifadeleri arayıp puanlar; mailin spam olup olmadığını tahmin eder.",
+  "konular": ["strpos() / mb_stripos()", "İlişkisel dizi (kelime ⇒ puan)", "foreach ve toplama", "if / elseif ile karar", "E-mail Spam Olabilir (PDF)"]
+}

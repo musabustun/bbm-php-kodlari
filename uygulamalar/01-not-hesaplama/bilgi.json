@@ -1,0 +1,6 @@
+{
+  "no": 1,
+  "ad": "Not Hesaplama",
+  "aciklama": "Vize ve final notundan ağırlıklı ortalamayı, harf notunu ve geçme durumunu hesaplar.",
+  "konular": ["$_POST ile form", "if / elseif / else", "round()", "foreach ile dizi", "Not Dağılımı (PDF)"]
+}

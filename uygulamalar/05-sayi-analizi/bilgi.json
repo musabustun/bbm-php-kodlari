@@ -1,0 +1,6 @@
+{
+  "no": 5,
+  "ad": "Sayı Analizi",
+  "aciklama": "Bir sayının tek/çift, asal, tam kare olup olmadığını, basamaklarını, bölenlerini ve Collatz dizisini gösterir; iki sayı için OBEB ve OKEK bulur.",
+  "konular": ["for ve while döngüleri", "% (mod) operatörü", "sqrt(), floor()", "Asal sayı, Tam kare, OBEB-OKEK (PDF)", "Döngüler – While (PDF)"]
+}
