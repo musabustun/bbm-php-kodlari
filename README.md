@@ -17,12 +17,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 Proje GitHub'dan **Masaüstü\bbm-php-kodlari** klasörüne indirilir ve kurulum ekranı açılır:
 
 1. Açılışta **M → MUSAB** animasyonu.
-2. **Seçim menüsü:** kurmak istediğiniz uygulamaları seçin
-   (`↑ ↓` gez, `Boşluk` seç/bırak, `1-9, 0` numarayla, `A` tümü, `K` PDF kataloğu, `Enter` kur).
+2. **Seçim menüsü:** kurmak istediğiniz **tek bir** uygulamayı seçin
+   (`↑ ↓` gez, `1-9, 0` numaraya git, `K` PDF kataloğu, `Enter` kur ve çalıştır).
 3. XAMPP varsa onu kullanır; yoksa gerekli PHP'yi **yönetici izni olmadan** kendisi indirir.
-4. Site tarayıcıda açılır; ana sayfada **yalnızca seçilen uygulamalar** görünür.
+4. Seçilen uygulama kurulur ve tarayıcıda **doğrudan açılır**.
 
-**Tekrar çalıştırınca:** Yeni seçim eskisinin yerine geçer. Örneğin önce 1'i, sonra 2'yi seçerseniz
+**Tekrar çalıştırınca:** Yeni seçilen uygulama eskisinin yerine geçer. Örneğin önce 1'i, sonra 2'yi seçerseniz
 1 silinir, 2 kurulur. (XAMPP'de `htdocs\bbm-php-kodlari` klasörü yeni seçimle eşitlenir; aynı adda
 başka birine ait klasör varsa ona dokunulmaz.)
 
@@ -43,15 +43,15 @@ Zip ile: GitHub'da **Code → Download ZIP**, zip'i çıkartın, `BASLAT.bat`'a 
 | 09 | Öğrenci Listesi | Süzme, sıralama, istatistik, fakülte tablosu | ilişkisel diziler, foreach, Program 13-15-16 |
 | 10 | Spam Dedektörü | Şüpheli ifadeleri puanlayıp spam tahmini | `strpos()`, dizi, if/elseif, Spam örneği |
 
-İsteğe bağlı: **PDF Örnek Kataloğu** — PDF'teki 87 örneğin tamamı, kaynak kod ve canlı çıktı yan yana
-(menüde `K` ile seçilir).
+Menüdeki ayrı bir seçenek: **PDF Örnek Kataloğu** — PDF'teki 87 örneğin tamamı, kaynak kod ve canlı çıktı yan yana
+(menüde `K` ile ya da `-Katalog` ile).
 
 ## Kurulum betiği seçenekleri
 
 ```bat
-BASLAT.bat                          :: menüyle seçim
-BASLAT.bat -Uygulamalar 1,3,5       :: menüsüz seçim ("hepsi" de olur; "k" kataloğu ekler)
-BASLAT.bat -Katalog                 :: PDF kataloğu menüde seçili gelir
+BASLAT.bat                          :: menüden bir uygulama seç
+BASLAT.bat -Uygulama 3              :: menüsüz: 3 numaralı uygulamayı kur
+BASLAT.bat -Katalog                 :: menüsüz: PDF örnek kataloğunu kur
 BASLAT.bat -Mod Dahili              :: XAMPP'yi atla, PHP'nin dahili sunucusunu kullan
 BASLAT.bat -Mod Xampp               :: yalnızca XAMPP/Apache
 BASLAT.bat -Port 8080               :: dahili sunucu portu

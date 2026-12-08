@@ -29,10 +29,10 @@
     Açılıştaki M / MUSAB animasyonunu atlar.
 
 .PARAMETER Uygulamalar
-    Menüyü atlayıp kurulacakları seçer: "1,3,5" ya da "hepsi" ("k" PDF kataloğunu ekler).
+    (Kısa adı: -Uygulama) Menüyü atlayıp tek bir uygulama kurar: 3  ya da  k (PDF kataloğu).
 
 .PARAMETER Katalog
-    PDF örnek kataloğunu (87 örnek) menüde seçili getirir.
+    Menüyü atlayıp PDF örnek kataloğunu (87 örnek) kurar.
 #>
 [CmdletBinding()]
 param(
@@ -48,6 +48,7 @@ param(
 
     [switch]$AnimasyonYok,
 
+    [Alias('Uygulama')]
     [string]$Uygulamalar = '',
 
     [switch]$Katalog
@@ -563,49 +564,55 @@ function Get-CalismaKlasoru {
     throw 'Yazılabilir bir çalışma klasörü bulunamadı (LOCALAPPDATA, C:\bbm-php ve TEMP denendi).'
 }
 
-# ================================================================ UYGULAMA SEÇİMİ
+# ================================================================ UYGULAMA SEÇİMİ (tek seçim)
 $script:SiteKok = $null
 $script:Secim = @()
+$script:BaslangicYolu = ''   # Tarayıcının açacağı yol (seçilen uygulamanın sayfası)
 
-# uygulamalar\*\bilgi.json dosyalarından menü listesini kurar (+ isteğe bağlı PDF kataloğu)
+# uygulamalar\*\bilgi.json dosyalarından menü listesini kurar (+ PDF kataloğu seçeneği)
 function Get-UygulamaListesi {
     $liste = @()
     foreach ($dosya in @(Get-ChildItem -Path (Join-Path $script:ProjeKok 'uygulamalar\*\bilgi.json') -ErrorAction SilentlyContinue)) {
         $klasorAdi = Split-Path -Leaf (Split-Path -Parent $dosya.FullName)
         if ($klasorAdi -eq 'ortak') { continue }
         try { $b = Get-Content -LiteralPath $dosya.FullName -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
-        $liste += [pscustomobject]@{ No = [int]$b.no; Ad = [string]$b.ad; Aciklama = [string]$b.aciklama; Klasor = $klasorAdi; Katalog = $false; Secili = $true }
+        $liste += [pscustomobject]@{ No = [int]$b.no; Ad = [string]$b.ad; Aciklama = [string]$b.aciklama; Klasor = $klasorAdi; Katalog = $false }
     }
     $liste = @($liste | Sort-Object No)
     if (Test-Path -LiteralPath (Join-Path $script:ProjeKok 'katalog.php')) {
-        $liste += [pscustomobject]@{ No = 0; Ad = 'PDF Örnek Kataloğu'; Aciklama = "php_kodlar.pdf'teki 87 örnek (isteğe bağlı)"; Klasor = ''; Katalog = $true; Secili = [bool]$Katalog }
+        $liste += [pscustomobject]@{ No = 0; Ad = 'PDF Örnek Kataloğu'; Aciklama = "php_kodlar.pdf'teki 87 örnek, kod + canlı çıktı"; Klasor = ''; Katalog = $true }
     }
     return $liste
 }
 
 function Get-SecimOzeti {
-    $uygulamaSayisi = @($script:Secim | Where-Object { -not $_.Katalog }).Count
-    $metin = "$uygulamaSayisi uygulama"
-    if (@($script:Secim | Where-Object { $_.Katalog }).Count -gt 0) { $metin += ' + PDF kataloğu' }
-    return $metin
+    $u = @($script:Secim)[0]
+    if (-not $u) { return '' }
+    if ($u.Katalog) { return $u.Ad }
+    return ('{0:D2} {1}' -f $u.No, $u.Ad)
 }
 
-# -Uygulamalar "1,3,5" | "hepsi" | "1 4 k" parametresini uygular
-function Set-ParametreSecimi($Liste) {
+function Get-BaslangicYolu($Uygulama) {
+    if ($Uygulama.Katalog) { return 'katalog.php' }
+    return "uygulamalar/$($Uygulama.Klasor)/"
+}
+
+# -Uygulama 3 | -Uygulama k | -Katalog
+function Find-ParametreSecimi($Liste) {
     $deger = $Uygulamalar.Trim().ToLower()
-    $hepsi = @('hepsi', 'tumu', 'tümü', 'all', '*') -contains $deger
-    foreach ($u in $Liste) { if (-not $u.Katalog) { $u.Secili = $hepsi } }
-    if ($hepsi) { return }
-    foreach ($parca in ($deger -split '[,; ]+')) {
-        if (-not $parca) { continue }
-        if (@('k', 'katalog') -contains $parca) {
-            foreach ($u in $Liste) { if ($u.Katalog) { $u.Secili = $true } }
-        } elseif ($parca -match '^\d+$') {
-            foreach ($u in $Liste) { if (-not $u.Katalog -and $u.No -eq [int]$parca) { $u.Secili = $true } }
-        } else {
-            Uyari "Tanınmayan seçim atlandı: $parca"
-        }
+    if (-not $deger -and $Katalog) { $deger = 'k' }
+    if ($deger -match '[,; ]') { throw "Yalnızca bir uygulama seçilebilir.`nÖrnek: BASLAT.bat -Uygulama 3" }
+    $secilen = $null
+    if (@('k', 'katalog') -contains $deger) {
+        $secilen = $Liste | Where-Object { $_.Katalog } | Select-Object -First 1
+    } elseif ($deger -match '^\d+$') {
+        $secilen = $Liste | Where-Object { -not $_.Katalog -and $_.No -eq [int]$deger } | Select-Object -First 1
     }
+    if (-not $secilen) {
+        $enBuyuk = ($Liste | Where-Object { -not $_.Katalog } | Measure-Object -Property No -Maximum).Maximum
+        throw "Geçersiz seçim: '$Uygulamalar'.`n1-$enBuyuk arasında bir numara ya da k (PDF kataloğu) yazın."
+    }
+    return $secilen
 }
 
 function Test-EtkilesimliKonsol {
@@ -622,60 +629,51 @@ function Ciz-Menu($Liste, [int]$Imlec, [string]$Mesaj) {
     Satir @('  ╚' + ('═' * $ic) + '╝', 'Cyan')
     if ($Demo) { Satir @('  DEMO — hiçbir şey kurulmaz ya da değiştirilmez, yalnızca görünüm gösterilir', 'Magenta') }
     Satir @('')
-    Satir @('  KURULACAK UYGULAMALARI SEÇİN', 'White')
-    Satir @('  ↑ ↓ ', 'Cyan', 'gez   ', 'DarkGray', 'Boşluk ', 'Cyan', 'seç/bırak   ', 'DarkGray', '1-9, 0 ', 'Cyan', 'numarayla   ', 'DarkGray', 'A ', 'Cyan', 'tümü   ', 'DarkGray', 'Enter ', 'Cyan', 'kur', 'DarkGray')
+    Satir @('  KURULACAK UYGULAMAYI SEÇİN', 'White')
+    Satir @('  ↑ ↓ ', 'Cyan', 'gez   ', 'DarkGray', '1-9, 0 ', 'Cyan', 'numaraya git   ', 'DarkGray', 'K ', 'Cyan', 'katalog   ', 'DarkGray', 'Enter ', 'Cyan', 'kur ve çalıştır', 'DarkGray')
     Satir @('')
     for ($i = 0; $i -lt $Liste.Count; $i++) {
         $u = $Liste[$i]
         if ($u.Katalog) { Satir @('') }
-        $imlecIsareti = '   '
-        if ($i -eq $Imlec) { $imlecIsareti = ' ► ' }
-        $kutu = '[ ]'
-        $kutuRenk = 'DarkGray'
-        if ($u.Secili) { $kutu = '[x]'; $kutuRenk = 'Green' }
+        $secili = $i -eq $Imlec
+        $isaret = '   '
+        $daire = '( )'
+        $daireRenk = 'DarkGray'
+        $adRenk = 'Gray'
+        if ($secili) { $isaret = ' ► '; $daire = '(•)'; $daireRenk = 'Green'; $adRenk = 'Cyan' }
         $no = '{0:D2}' -f $u.No
         if ($u.Katalog) { $no = ' K' }
-        $adRenk = 'DarkGray'
-        if ($i -eq $Imlec) { $adRenk = 'Cyan' } elseif ($u.Secili) { $adRenk = 'White' }
-        Satir @(' ', 'Gray', $imlecIsareti, 'Cyan', $kutu, $kutuRenk, "  $no  ", 'DarkGray', (Kes $u.Ad 24).PadRight(25), $adRenk, $u.Aciklama, 'DarkGray')
+        Satir @(' ', 'Gray', $isaret, 'Cyan', $daire, $daireRenk, "  $no  ", 'DarkGray', (Kes $u.Ad 24).PadRight(25), $adRenk, $u.Aciklama, 'DarkGray')
     }
-    $sayi = @($Liste | Where-Object { $_.Secili -and -not $_.Katalog }).Count
-    $katalogEk = ''
-    if (@($Liste | Where-Object { $_.Secili -and $_.Katalog }).Count -gt 0) { $katalogEk = ' + PDF kataloğu' }
     Satir @('')
-    Satir @('  Seçili: ', 'Gray', "$sayi uygulama$katalogEk", 'Green')
+    Satir @('  Seçilen: ', 'Gray', $Liste[$Imlec].Ad, 'Green', '   (Enter ile kurulur)', 'DarkGray')
     if ($Mesaj) { Satir @('  ' + $Mesaj, 'Red') }
     Write-Cerceve $W
 }
 
+# Ok ya da numarayla gezilir, Enter seçili olanı döndürür
 function Read-MenuSecimi($Liste) {
     $imlec = 0
-    $mesaj = ''
     while ($true) {
-        Ciz-Menu $Liste $imlec $mesaj
-        $mesaj = ''
+        Ciz-Menu $Liste $imlec ''
         $tus = [Console]::ReadKey($true)
         $karakter = [string]$tus.KeyChar
         if ($tus.Key -eq 'UpArrow') {
             $imlec = ($imlec - 1 + $Liste.Count) % $Liste.Count
         } elseif ($tus.Key -eq 'DownArrow') {
             $imlec = ($imlec + 1) % $Liste.Count
-        } elseif ($tus.Key -eq 'Spacebar') {
-            $Liste[$imlec].Secili = -not $Liste[$imlec].Secili
-        } elseif ($tus.Key -eq 'Enter') {
-            if (@($Liste | Where-Object { $_.Secili -and -not $_.Katalog }).Count -gt 0 -or @($Liste | Where-Object { $_.Secili }).Count -gt 0) { return }
-            $mesaj = 'En az bir uygulama seçin.'
-        } elseif ($karakter -match '^[aA]$') {
-            $hepsiSecilsin = @($Liste | Where-Object { -not $_.Katalog -and -not $_.Secili }).Count -gt 0
-            foreach ($u in $Liste) { if (-not $u.Katalog) { $u.Secili = $hepsiSecilsin } }
+        } elseif ($tus.Key -eq 'Home') {
+            $imlec = 0
+        } elseif ($tus.Key -eq 'End') {
+            $imlec = $Liste.Count - 1
+        } elseif ($tus.Key -eq 'Enter' -or $tus.Key -eq 'Spacebar') {
+            return $Liste[$imlec]
         } elseif ($karakter -match '^[kK]$') {
-            foreach ($u in $Liste) { if ($u.Katalog) { $u.Secili = -not $u.Secili } }
+            for ($i = 0; $i -lt $Liste.Count; $i++) { if ($Liste[$i].Katalog) { $imlec = $i } }
         } elseif ($karakter -match '^\d$') {
             $no = [int]$karakter
             if ($no -eq 0) { $no = 10 }
-            for ($i = 0; $i -lt $Liste.Count; $i++) {
-                if (-not $Liste[$i].Katalog -and $Liste[$i].No -eq $no) { $Liste[$i].Secili = -not $Liste[$i].Secili; $imlec = $i }
-            }
+            for ($i = 0; $i -lt $Liste.Count; $i++) { if (-not $Liste[$i].Katalog -and $Liste[$i].No -eq $no) { $imlec = $i } }
         }
     }
 }
@@ -683,18 +681,17 @@ function Read-MenuSecimi($Liste) {
 function Select-Uygulamalar {
     $liste = @(Get-UygulamaListesi)
     if ($liste.Count -eq 0) { throw 'uygulamalar klasöründe hiç uygulama bulunamadı.' }
-    if ($Uygulamalar) {
-        Set-ParametreSecimi $liste
+    if ($Uygulamalar -or $Katalog) {
+        $secilen = Find-ParametreSecimi $liste
     } elseif (Test-EtkilesimliKonsol) {
-        Read-MenuSecimi $liste
+        $secilen = Read-MenuSecimi $liste
     } else {
-        Bilgi 'Etkileşimsiz pencere: tüm uygulamalar kurulacak.'
+        $secilen = $liste[0]
+        Bilgi "Etkileşimsiz pencere: $($secilen.Ad) kuruluyor (seçmek için -Uygulama <numara>)."
     }
-    $secilen = @($liste | Where-Object { $_.Secili })
-    if ($secilen.Count -eq 0) { throw "Hiç uygulama seçilmedi.`n-Uygulamalar parametresini kontrol edin (ör. -Uygulamalar 1,3,5)." }
+    $script:BaslangicYolu = Get-BaslangicYolu $secilen
     return $secilen
 }
-
 function Copy-Klasor([string]$Kaynak, [string]$Hedef, [switch]$Ayna) {
     if (-not (Test-Path -LiteralPath $Hedef)) { New-Item -ItemType Directory -Path $Hedef -Force | Out-Null }
     $kip = '/E'
@@ -1119,10 +1116,10 @@ function Start-XamppModu([string]$Xampp, $Php) {
 
     Set-Adim 'xampp' 'tamam' $Xampp
     Set-Adim 'sunucu' 'tamam' "Apache · port $port"
-    Open-Tarayici $url
+    Open-Tarayici ($url + $script:BaslangicYolu)
     Show-Basari @(
-        @('Adres', $url, 'Green'),
-        @('Uygulamalar', (Get-SecimOzeti)),
+        @('Adres', ($url + $script:BaslangicYolu), 'Green'),
+        @('Uygulama', (Get-SecimOzeti)),
         @('PHP', "$($Php.Surum) (XAMPP)"),
         @('Dosyalar', $hedef),
         @('Sunucu', 'Apache arka planda çalışmaya devam eder'),
@@ -1167,11 +1164,11 @@ function Start-DahiliSunucu($Php) {
         throw "PHP sunucusu $SUNUCU_BEKLEME_SN saniyede yanıt vermedi.`nAntivirüs ya da güvenlik yazılımı engelliyor olabilir. Sunucu kaydı: $istekLog"
     }
     Set-Adim 'sunucu' 'tamam' "127.0.0.1:$port"
-    Open-Tarayici $url
+    Open-Tarayici ($url + $script:BaslangicYolu)
 
     Show-Basari @(
-        @('Adres', $url, 'Green'),
-        @('Uygulamalar', (Get-SecimOzeti)),
+        @('Adres', ($url + $script:BaslangicYolu), 'Green'),
+        @('Uygulama', (Get-SecimOzeti)),
         @('PHP', "$($Php.Surum)  ($($Php.Exe))"),
         @('Dosyalar', $kok),
         @('Kapatmak', 'Bu pencereyi kapatın ya da Ctrl+C', 'Yellow')
@@ -1221,19 +1218,20 @@ function Start-Demo {
     try { $script:ProjeKok = Get-ProjeKoku; $liste = @(Get-UygulamaListesi) } catch { }
     if ($liste.Count -eq 0) {
         foreach ($ad in 'Not Hesaplama', 'Hesap Makinesi', 'Alışveriş Hesaplayıcı', 'Yaş ve Burç', 'Sayı Analizi') {
-            $liste += [pscustomobject]@{ No = $liste.Count + 1; Ad = $ad; Aciklama = ''; Klasor = ''; Katalog = $false; Secili = $true }
+            $liste += [pscustomobject]@{ No = $liste.Count + 1; Ad = $ad; Aciklama = ''; Klasor = ''; Katalog = $false }
         }
     }
     $imlec = 0
-    foreach ($hamle in 'bekle', 'asagi', 'asagi', 'bosluk', 'asagi', 'asagi', 'asagi', 'bosluk', 'bekle', 'bekle') {
+    foreach ($hamle in 'bekle', 'asagi', 'asagi', 'asagi', 'asagi', 'yukari', 'bekle', 'bekle') {
         Ciz-Menu $liste $imlec ''
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 550
         if ($hamle -eq 'asagi' -and $imlec -lt $liste.Count - 1) { $imlec++ }
-        if ($hamle -eq 'bosluk') { $liste[$imlec].Secili = -not $liste[$imlec].Secili }
+        if ($hamle -eq 'yukari' -and $imlec -gt 0) { $imlec-- }
     }
-    $script:Secim = @($liste | Where-Object { $_.Secili })
+    $script:Secim = @($liste[$imlec])
+    $script:BaslangicYolu = Get-BaslangicYolu $liste[$imlec]
     Set-Adim 'secim' 'tamam' (Get-SecimOzeti)
-    Adim 'Seçilen uygulamalarla site hazırlanıyor'
+    Adim 'Site hazırlanıyor'
     Bekle 0.8
 
     Set-Adim 'xampp' 'suruyor'
@@ -1272,15 +1270,14 @@ function Start-Demo {
     Set-Adim 'tarayici' 'tamam' 'açıldı'
 
     Show-Basari @(
-        @('Adres', 'http://127.0.0.1:8000/', 'Green'),
-        @('Uygulamalar', (Get-SecimOzeti)),
+        @('Adres', ('http://127.0.0.1:8000/' + $script:BaslangicYolu), 'Green'),
+        @('Uygulama', (Get-SecimOzeti)),
         @('PHP', '8.5.13  (C:\Users\ogrenci\AppData\Local\bbm-php\php\php.exe)'),
         @('Dosyalar', 'C:\Users\ogrenci\AppData\Local\bbm-php\site'),
         @('Kapatmak', 'Bu pencereyi kapatın ya da Ctrl+C', 'Yellow')
     )
-    $ornek = @('GET /', 'GET /assets/stil.css', 'GET /uygulamalar/01-not-hesaplama/', 'POST /uygulamalar/01-not-hesaplama/',
-               'GET /uygulamalar/05-sayi-analizi/', 'POST /uygulamalar/05-sayi-analizi/',
-               'GET /uygulamalar/08-gezi-rehberi/?sehir=2', 'GET /uygulamalar/08-gezi-rehberi/resimler/koprulu.jpg', 'GET /favicon.ico')
+    $ornek = @('GET /', 'GET /assets/stil.css', ('GET /' + $script:BaslangicYolu), ('POST /' + $script:BaslangicYolu),
+               ('POST /' + $script:BaslangicYolu), ('GET /' + $script:BaslangicYolu), 'GET /favicon.ico')
     $script:Istekler = @()
     foreach ($yol in $ornek) {
         Start-Sleep -Milliseconds 700
@@ -1320,10 +1317,10 @@ function Main {
     Set-Adim 'ortam' 'tamam' (Get-OrtamOzeti $mimari)
 
     Set-Adim 'secim' 'suruyor'
-    Adim 'Kurulacak uygulamalar seçiliyor'
+    Adim 'Kurulacak uygulama seçiliyor'
     $script:Secim = Select-Uygulamalar
     Set-Adim 'secim' 'suruyor' (Get-SecimOzeti)
-    Adim 'Seçilen uygulamalarla site hazırlanıyor'
+    Adim 'Site hazırlanıyor'
     $script:SiteKok = Build-Site $script:Secim
     Tamam "Site hazır: $script:SiteKok"
     Set-Adim 'secim' 'tamam' (Get-SecimOzeti)

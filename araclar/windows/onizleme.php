@@ -84,7 +84,7 @@ $durum = [
     'kayitlar' => [], 'suAn' => '', 'ilerleme' => null, 'sonuc' => null, 'istekler' => null, 'donen' => 0,
 ];
 
-/** Uygulama seçim menüsü (ps1'deki Ciz-Menu ile aynı düzen) */
+/** Tek seçimli uygulama menüsü (ps1'deki Ciz-Menu ile aynı düzen) */
 function ciz_menu(array $liste, int $imlec): void
 {
     $w = genislik();
@@ -96,21 +96,19 @@ function ciz_menu(array $liste, int $imlec): void
     $s[] = ['  ╚' . str_repeat('═', $ic) . '╝', 'Cyan'];
     $s[] = ['  DEMO — hiçbir şey kurulmaz ya da değiştirilmez, yalnızca görünüm gösterilir', 'Magenta'];
     $s[] = [''];
-    $s[] = ['  KURULACAK UYGULAMALARI SEÇİN', 'White'];
-    $s[] = ['  ↑ ↓ ', 'Cyan', 'gez   ', 'DarkGray', 'Boşluk ', 'Cyan', 'seç/bırak   ', 'DarkGray', '1-9, 0 ', 'Cyan', 'numarayla   ', 'DarkGray', 'A ', 'Cyan', 'tümü   ', 'DarkGray', 'Enter ', 'Cyan', 'kur', 'DarkGray'];
+    $s[] = ['  KURULACAK UYGULAMAYI SEÇİN', 'White'];
+    $s[] = ['  ↑ ↓ ', 'Cyan', 'gez   ', 'DarkGray', '1-9, 0 ', 'Cyan', 'numaraya git   ', 'DarkGray', 'K ', 'Cyan', 'katalog   ', 'DarkGray', 'Enter ', 'Cyan', 'kur ve çalıştır', 'DarkGray'];
     $s[] = [''];
     foreach ($liste as $i => $u) {
         if ($u['katalog']) { $s[] = ['']; }
-        $adRenk = $i === $imlec ? 'Cyan' : ($u['secili'] ? 'White' : 'DarkGray');
-        $s[] = [' ', 'Gray', $i === $imlec ? ' ► ' : '   ', 'Cyan', $u['secili'] ? '[x]' : '[ ]', $u['secili'] ? 'Green' : 'DarkGray',
-            '  ' . ($u['katalog'] ? ' K' : sprintf('%02d', $u['no'])) . '  ', 'DarkGray', doldur(kes($u['ad'], 24), 25), $adRenk, $u['aciklama'], 'DarkGray'];
+        $sec = $i === $imlec;
+        $s[] = [' ', 'Gray', $sec ? ' ► ' : '   ', 'Cyan', $sec ? '(•)' : '( )', $sec ? 'Green' : 'DarkGray',
+            '  ' . ($u['katalog'] ? ' K' : sprintf('%02d', $u['no'])) . '  ', 'DarkGray', doldur(kes($u['ad'], 24), 25), $sec ? 'Cyan' : 'Gray', $u['aciklama'], 'DarkGray'];
     }
-    $sayi = count(array_filter($liste, fn ($u) => $u['secili'] && !$u['katalog']));
     $s[] = [''];
-    $s[] = ['  Seçili: ', 'Gray', "$sayi uygulama", 'Green'];
+    $s[] = ['  Seçilen: ', 'Gray', $liste[$imlec]['ad'], 'Green', '   (Enter ile kurulur)', 'DarkGray'];
     echo "\e[H", implode('', array_map(fn ($p) => satir($p, $w), $s)), "\e[J";
 }
-
 /** Gerçek uygulama listesini bilgi.json dosyalarından okur */
 function uygulama_listesi(): array
 {
@@ -118,10 +116,10 @@ function uygulama_listesi(): array
     foreach (glob(__DIR__ . '/../../uygulamalar/*/bilgi.json') ?: [] as $dosya) {
         if (basename(dirname($dosya)) === 'ortak') { continue; }
         $b = json_decode((string) file_get_contents($dosya), true) ?: [];
-        $liste[] = ['no' => (int) ($b['no'] ?? 0), 'ad' => (string) ($b['ad'] ?? ''), 'aciklama' => (string) ($b['aciklama'] ?? ''), 'katalog' => false, 'secili' => true];
+        $liste[] = ['no' => (int) ($b['no'] ?? 0), 'ad' => (string) ($b['ad'] ?? ''), 'aciklama' => (string) ($b['aciklama'] ?? ''), 'klasor' => basename(dirname($dosya)), 'katalog' => false];
     }
     usort($liste, fn ($a, $b) => $a['no'] <=> $b['no']);
-    $liste[] = ['no' => 0, 'ad' => 'PDF Örnek Kataloğu', 'aciklama' => "php_kodlar.pdf'teki 87 örnek (isteğe bağlı)", 'katalog' => true, 'secili' => false];
+    $liste[] = ['no' => 0, 'ad' => 'PDF Örnek Kataloğu', 'aciklama' => "php_kodlar.pdf'teki 87 örnek, kod + canlı çıktı", 'klasor' => '', 'katalog' => true];
     return $liste;
 }
 function uzunluk(string $s): int { return mb_strlen($s); }
@@ -227,18 +225,19 @@ adim($d, 'ortam', 'tamam', 'Win 10.0.22631 · x64 · yönetici: hayır');
 adim($d, 'secim', 'suruyor'); suAn($d, 'Uygulama seçimi bekleniyor'); usleep(500000);
 $liste = uygulama_listesi();
 $imlec = 0;
-foreach (['bekle', 'asagi', 'asagi', 'bosluk', 'asagi', 'asagi', 'asagi', 'bosluk', 'bekle', 'bekle'] as $hamle) {
+foreach (['bekle', 'asagi', 'asagi', 'asagi', 'asagi', 'yukari', 'bekle', 'bekle'] as $hamle) {
     ciz_menu($liste, $imlec);
-    usleep(550000);
+    usleep(600000);
     if ($hamle === 'asagi') { $imlec = min($imlec + 1, count($liste) - 1); }
-    if ($hamle === 'bosluk') { $liste[$imlec]['secili'] = !$liste[$imlec]['secili']; }
+    if ($hamle === 'yukari') { $imlec = max($imlec - 1, 0); }
 }
-$secilenSayi = count(array_filter($liste, fn ($u) => $u['secili'] && !$u['katalog']));
+$secilen = $liste[$imlec];
+$secilenAd = sprintf('%02d %s', $secilen['no'], $secilen['ad']);
+$yol = 'uygulamalar/' . $secilen['klasor'] . '/';
 echo "\e[2J";
-adim($d, 'secim', 'tamam', "$secilenSayi uygulama");
-suAn($d, 'Seçilen uygulamalarla site hazırlanıyor');
-foreach ($liste as $u) { if ($u['secili']) { kaydet($d, sprintf('+ %02d %s', $u['no'], $u['ad']), 'Gray'); usleep(90000); } }
-
+adim($d, 'secim', 'tamam', $secilenAd);
+suAn($d, 'Site hazırlanıyor');
+kaydet($d, '+ ' . $secilenAd, 'Gray');
 adim($d, 'xampp', 'suruyor'); suAn($d, 'XAMPP aranıyor (tüm sürücüler ve kayıt defteri)'); bekle($d, 1.2);
 kaydet($d, 'XAMPP bulunamadı', 'Gray'); adim($d, 'xampp', 'atlandi', 'bulunamadı');
 
@@ -262,17 +261,16 @@ adim($d, 'sunucu', 'tamam', '127.0.0.1:8000'); adim($d, 'tarayici', 'tamam', 'a�
 
 $d['suAn'] = '';
 $d['sonuc'] = [
-    ['Adres', 'http://127.0.0.1:8000/', 'Green'],
-    ['Uygulamalar', "$secilenSayi uygulama"],
+    ['Adres', 'http://127.0.0.1:8000/' . $yol, 'Green'],
+    ['Uygulama', $secilenAd],
     ['PHP', '8.5.13  (C:\Users\ogrenci\AppData\Local\bbm-php\php\php.exe)'],
     ['Dosyalar', 'C:\Users\ogrenci\AppData\Local\bbm-php\site'],
     ['Kapatmak', 'Bu pencereyi kapatın ya da Ctrl+C', 'Yellow'],
 ];
 $d['istekler'] = [];
 ciz($d);
-$ornek = ['GET /', 'GET /assets/stil.css', 'GET /uygulamalar/01-not-hesaplama/', 'POST /uygulamalar/01-not-hesaplama/',
-    'GET /uygulamalar/05-sayi-analizi/', 'POST /uygulamalar/05-sayi-analizi/',
-    'GET /uygulamalar/08-gezi-rehberi/?sehir=2', 'GET /uygulamalar/08-gezi-rehberi/resimler/koprulu.jpg', 'GET /favicon.ico'];
+$ornek = ['GET /', 'GET /assets/stil.css', 'GET /' . $yol, 'POST /' . $yol,
+    'POST /' . $yol, 'GET /' . $yol, 'GET /favicon.ico'];
 foreach ($ornek as $yol) {
     usleep(700000);
     $hata = str_contains($yol, 'favicon');
