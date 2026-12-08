@@ -19,6 +19,57 @@ const DURUM = [
     'uyari' => ['[ !! ]', 'Yellow'], 'atlandi' => ['[ -- ]', 'DarkGray'], 'hata' => ['[HATA]', 'Red'],
 ];
 const DONEN = ['|', '/', '-', '\\'];
+const HARFLER = [
+    'M' => ['██     ██', '███   ███', '████ ████', '██ ███ ██', '██  █  ██', '██     ██', '██     ██'],
+    'U' => ['██     ██', '██     ██', '██     ██', '██     ██', '██     ██', ' ██   ██ ', '  █████  '],
+    'S' => [' ███████ ', '██     ██', '██       ', ' ███████ ', '       ██', '██     ██', ' ███████ '],
+    'A' => ['   ███   ', '  ██ ██  ', ' ██   ██ ', '██     ██', '█████████', '██     ██', '██     ██'],
+    'B' => ['████████ ', '██     ██', '██     ██', '████████ ', '██     ██', '██     ██', '████████ '],
+];
+
+/** Bir blok harfi terminalde (x, y) konumuna sütun sütun çizer (ps1'deki Ciz-Harf). */
+function harf(string $h, int $x, int $y, string $renk, int $gecikmeMs = 0, bool $sil = false): void
+{
+    for ($c = 0; $c < 9; $c++) {
+        for ($r = 0; $r < 7; $r++) {
+            $k = mb_substr(HARFLER[$h][$r], $c, 1);
+            if ($sil) { $k = ' '; } elseif ($k === ' ') { continue; }
+            echo "\e[" . ($y + $r + 1) . ';' . ($x + $c + 1) . 'H' . "\e[" . RENK[$renk] . 'm' . $k;
+        }
+        if ($gecikmeMs > 0) { usleep($gecikmeMs * 1000); }
+    }
+}
+
+/** Açılış: ortada M belirir, parlar, sola kayar; ardından MUSAB ve alt yazı (ps1'deki Show-Acilis). */
+function acilis(): void
+{
+    $w = (int) (exec('tput cols 2>/dev/null') ?: 80);
+    echo "\e[2J";
+    $y = 3;
+    $sol = intdiv($w - (5 * 9 + 4 * 2), 2);
+    $orta = intdiv($w - 9, 2);
+    harf('M', $orta, $y, 'Magenta', 45);
+    usleep(180000);
+    foreach (['White', 'Magenta', 'White', 'Magenta'] as $r) { harf('M', $orta, $y, $r); usleep(90000); }
+    usleep(250000);
+    for ($x = $orta; $x > $sol;) {
+        harf('M', $x, $y, 'Magenta', 0, true);
+        $x = max($sol, $x - 2);
+        harf('M', $x, $y, 'Magenta');
+        usleep(18000);
+    }
+    foreach (['U', 'S', 'A', 'B'] as $i => $h) { harf($h, $sol + ($i + 1) * 11, $y, 'Cyan', 22); usleep(70000); }
+    $alt = 'Musab Üstün  ·  PHP Kodları Kurulumu';
+    echo "\e[" . ($y + 10) . ';' . (intdiv($w - mb_strlen($alt), 2) + 1) . 'H';
+    foreach (mb_str_split($alt) as $k) { echo "\e[" . RENK[$k === '·' ? 'DarkGray' : 'Gray'] . 'm' . $k; usleep(22000); }
+    $cx = intdiv($w - 30, 2) + 1;
+    for ($i = 1; $i <= 30; $i++) {
+        echo "\e[" . ($y + 12) . ";{$cx}H\e[35m" . str_repeat('━', $i) . "\e[90m" . str_repeat('─', 30 - $i);
+        usleep(25000);
+    }
+    usleep(450000);
+    echo "\e[0m\e[2J";
+}
 
 $durum = [
     'adimlar' => [
@@ -93,6 +144,8 @@ function ciz(array $d): void
             $s[] = ['  │ ', 'Green', doldur($r[0], 10), 'White', doldur(kes($r[1], $ic2 - 13), $ic2 - 13), $r[2] ?? 'Gray', ' │', 'Green'];
         }
         $s[] = ['  └' . str_repeat('─', $ic2 - 1) . '┘', 'Green'];
+        $s[] = [''];
+        $s[] = ['  ♥  ', 'Magenta', 'Bu kurulumu ', 'Gray', HAZIRLAYAN, 'Magenta', " hazırladı. Musab'a teşekkür etmeyi unutma!", 'Gray'];
     }
     $s[] = [''];
     if ($d['istekler'] !== null) {
@@ -122,6 +175,7 @@ function bekle(array &$d, float $sn): void { $bitis = microtime(true) + $sn; whi
 echo "\e[?25l\e[2J";
 register_shutdown_function(fn () => print("\e[0m\e[?25h"));
 date_default_timezone_set('Europe/Istanbul');
+acilis();
 $d = $durum;
 ciz($d);
 

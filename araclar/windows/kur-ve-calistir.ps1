@@ -24,6 +24,9 @@
 
 .PARAMETER Demo
     Hiçbir şey kurmadan ve değiştirmeden yalnızca ekranın görünümünü gösterir.
+
+.PARAMETER AnimasyonYok
+    Açılıştaki M / MUSAB animasyonunu atlar.
 #>
 [CmdletBinding()]
 param(
@@ -35,7 +38,9 @@ param(
 
     [switch]$TarayiciAcma,
 
-    [switch]$Demo
+    [switch]$Demo,
+
+    [switch]$AnimasyonYok
 )
 
 Set-StrictMode -Version 2.0
@@ -209,7 +214,13 @@ function Ciz {
         }
     }
 
-    if ($script:Sonuc) { Ciz-Sonuc $W }
+    if ($script:Sonuc) {
+        Ciz-Sonuc $W
+        if ($script:Sonuc.Renk -eq 'Green') {
+            Satir @('')
+            Satir @('  ♥  ', 'Magenta', 'Bu kurulumu ', 'Gray', $HAZIRLAYAN, 'Magenta', ' hazırladı. Musab''a teşekkür etmeyi unutma!', 'Gray')
+        }
+    }
 
     Satir @('')
     if ($null -ne $script:Istekler) {
@@ -276,6 +287,90 @@ function Show-Hata([string]$Mesaj) {
     $script:Istekler = $null
     $script:Sonuc = @{ Renk = 'Red'; Baslik = 'KURULUM TAMAMLANAMADI'; Satirlar = $satirlar }
     Ciz
+}
+
+# ================================================================ AÇILIŞ ANİMASYONU
+# 7 satır x 9 sütunluk blok harfler
+$HARF_SEKILLERI = @{
+    'M' = @('██     ██', '███   ███', '████ ████', '██ ███ ██', '██  █  ██', '██     ██', '██     ██')
+    'U' = @('██     ██', '██     ██', '██     ██', '██     ██', '██     ██', ' ██   ██ ', '  █████  ')
+    'S' = @(' ███████ ', '██     ██', '██       ', ' ███████ ', '       ██', '██     ██', ' ███████ ')
+    'A' = @('   ███   ', '  ██ ██  ', ' ██   ██ ', '██     ██', '█████████', '██     ██', '██     ██')
+    'B' = @('████████ ', '██     ██', '██     ██', '████████ ', '██     ██', '██     ██', '████████ ')
+}
+
+# Bir harfi (X, Y) konumuna sütun sütun çizer; Gecikme > 0 ise her sütundan sonra bekler.
+function Ciz-Harf([string]$Harf, [int]$X, [int]$Y, [string]$Renk, [int]$Gecikme = 0, [switch]$Sil) {
+    $sekil = $HARF_SEKILLERI[$Harf]
+    for ($c = 0; $c -lt 9; $c++) {
+        for ($r = 0; $r -lt 7; $r++) {
+            $karakter = [string]$sekil[$r][$c]
+            if ($Sil) { $karakter = ' ' } elseif ($karakter -eq ' ') { continue }
+            [Console]::SetCursorPosition($X + $c, $Y + $r)
+            Write-Host $karakter -ForegroundColor $Renk -NoNewline
+        }
+        if ($Gecikme -gt 0) { Start-Sleep -Milliseconds $Gecikme }
+    }
+}
+
+function Show-Acilis {
+    if ($AnimasyonYok) { return }
+    $w = 0
+    try { $w = [Console]::WindowWidth; [Console]::SetCursorPosition(0, 0) } catch { return }   # konsol yoksa atla
+    if ($w -lt 60) { return }
+    try {
+        Clear-Host
+        $y = 3
+        $kelime = @('M', 'U', 'S', 'A', 'B')
+        $toplam = $kelime.Count * 9 + ($kelime.Count - 1) * 2
+        $sol = [int](($w - $toplam) / 2)
+        $orta = [int](($w - 9) / 2)
+
+        # 1) Ortada büyük M, sütun sütun belirir ve bir kez parlar
+        Ciz-Harf 'M' $orta $y 'Magenta' 45
+        Start-Sleep -Milliseconds 180
+        foreach ($renk in 'White', 'Magenta', 'White', 'Magenta') { Ciz-Harf 'M' $orta $y $renk; Start-Sleep -Milliseconds 90 }
+        Start-Sleep -Milliseconds 250
+
+        # 2) M sola, kelimedeki yerine kayar
+        $x = $orta
+        while ($x -gt $sol) {
+            Ciz-Harf 'M' $x $y 'Magenta' -Sil
+            $x = [Math]::Max($sol, $x - 2)
+            Ciz-Harf 'M' $x $y 'Magenta'
+            Start-Sleep -Milliseconds 18
+        }
+
+        # 3) U S A B tek tek yazılır
+        for ($i = 1; $i -lt $kelime.Count; $i++) {
+            Ciz-Harf $kelime[$i] ($sol + $i * 11) $y 'Cyan' 22
+            Start-Sleep -Milliseconds 70
+        }
+
+        # 4) Alt yazı daktilo gibi
+        $alt = "Musab Üstün  ·  PHP Kodları Kurulumu"
+        [Console]::SetCursorPosition([int](($w - $alt.Length) / 2), $y + 9)
+        foreach ($ch in $alt.ToCharArray()) {
+            $renk = 'Gray'
+            if ($ch -eq '·') { $renk = 'DarkGray' }
+            Write-Host $ch -ForegroundColor $renk -NoNewline
+            Start-Sleep -Milliseconds 22
+        }
+
+        # 5) Kısa bir yükleme çizgisi
+        $cizgi = 30
+        $cx = [int](($w - $cizgi) / 2)
+        for ($i = 1; $i -le $cizgi; $i++) {
+            [Console]::SetCursorPosition($cx, $y + 11)
+            Write-Host ('━' * $i) -ForegroundColor 'Magenta' -NoNewline
+            Write-Host ('─' * ($cizgi - $i)) -ForegroundColor 'DarkGray' -NoNewline
+            Start-Sleep -Milliseconds 25
+        }
+        Start-Sleep -Milliseconds 450
+    } catch {
+        # Animasyon hiçbir koşulda kurulumu engellemesin
+    }
+    Clear-Host
 }
 
 # ================================================================ GENEL YARDIMCILAR
@@ -1015,6 +1110,7 @@ function Start-Demo {
 # ================================================================ ANA AKIŞ
 function Main {
     Initialize-Ekran
+    Show-Acilis
     Add-Adim 'ortam'    'Ortam kontrolü'
     Add-Adim 'xampp'    'XAMPP / Apache'
     Add-Adim 'php'      'PHP'

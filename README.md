@@ -54,9 +54,9 @@ Notlar:
   kurmasını isteyin.
 - Dahili sunucu modunda pencere açık kaldığı sürece site çalışır; pencereyi kapatınca durur.
 - Sorun çıkarsa ayrıntılı kayıt: `%LOCALAPPDATA%\bbm-php\kurulum-log.txt`
-- Seçenekler: `BASLAT.bat -Mod Dahili` (XAMPP'yi atla), `BASLAT.bat -Mod Xampp`, `BASLAT.bat -Port 8080`, `BASLAT.bat -Demo`
+- Seçenekler: `BASLAT.bat -Mod Dahili` (XAMPP'yi atla), `BASLAT.bat -Mod Xampp`, `BASLAT.bat -Port 8080`, `BASLAT.bat -Demo`, `BASLAT.bat -AnimasyonYok`
 
-**Ekran:** Kurulum boyunca pencerede altı adımlık bir liste (`[ OK ]`, `[ >> ]`, `[ !! ]`, `[HATA]`), o an yapılan iş,
+**Ekran:** Açılışta animasyonlu bir **M** harfi belirip **MUSAB** yazısına dönüşür. Kurulum boyunca pencerede altı adımlık bir liste (`[ OK ]`, `[ >> ]`, `[ !! ]`, `[HATA]`), o an yapılan iş,
 indirme ilerleme çubuğu ve son ayrıntılar canlı görünür. Site açıldığında yeşil bir **SİTE HAZIR** kutusu ve
 gelen isteklerin canlı listesi çıkar; bir sorun olursa kırmızı kutuda sebebi yazar.
 

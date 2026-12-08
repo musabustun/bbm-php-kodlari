@@ -7,6 +7,7 @@ rem  Secenekler: BASLAT.bat -Mod Dahili   (XAMPP'yi atla)
 rem              BASLAT.bat -Mod Xampp    (yalnizca XAMPP/Apache)
 rem              BASLAT.bat -Port 8080    (dahili sunucu portu)
 rem              BASLAT.bat -Demo         (sadece gorunum, hicbir sey kurmaz)
+rem              BASLAT.bat -AnimasyonYok (acilis animasyonunu atla)
 rem ==================================================================
 setlocal
 title PHP Kodlari - Kurulum ve Calistirma - Musab Ustun
