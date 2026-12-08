@@ -1,0 +1,9 @@
+# Ders kaynağı (hocaların eseri) — herkese açık depoda paylaşılmaz
+php_kodlar.pdf
+
+# İnternetsiz kurulum için elle konan PHP paketleri (büyük ikili dosyalar)
+araclar/windows/php-*-Win32-*.zip
+
+# Sistem dosyaları
+.DS_Store
+Thumbs.db
