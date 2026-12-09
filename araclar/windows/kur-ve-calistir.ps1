@@ -443,12 +443,15 @@ function Enable-Tls12 {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     } catch { }
+    # Okul proxy'si varsa Windows'un proxy ayarını oturum kimliğiyle kullan.
+    # (-ProxyUseDefaultCredentials, -Proxy verilmeden PowerShell 5.1'de hata veriyor.)
+    try { $vp = [Net.WebRequest]::DefaultWebProxy; if ($vp) { $vp.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } } catch { }
 }
 
 # ---------------------------------------------------------------- İndirme (ilerleme çubuklu)
 function Get-IndirmeBoyutu([string]$Url) {
     try {
-        $yanit = Invoke-WebRequest -Uri $Url -Method Head -UseBasicParsing -ProxyUseDefaultCredentials -TimeoutSec 20
+        $yanit = Invoke-WebRequest -Uri $Url -Method Head -UseBasicParsing -TimeoutSec 20
         return [long]($yanit.Headers['Content-Length'])
     } catch {
         return [long]0
@@ -481,13 +484,14 @@ function Invoke-IndirmeIlerlemeli([string]$Url, [string]$Dosya, [long]$Toplam) {
             param($u, $d)
             $ProgressPreference = 'SilentlyContinue'
             try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
-            Invoke-WebRequest -Uri $u -OutFile $d -UseBasicParsing -ProxyUseDefaultCredentials -TimeoutSec 600 -ErrorAction Stop
+            try { $vp = [Net.WebRequest]::DefaultWebProxy; if ($vp) { $vp.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } } catch { }
+            Invoke-WebRequest -Uri $u -OutFile $d -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop
         } -ArgumentList $Url, $Dosya
     } catch {
         # Arka plan işi başlatılamazsa (kısıtlı ortam) ilerleme yüzdesi olmadan indir
         $script:Ilerleme = @{ Oran = -1; Metin = 'indiriliyor...' }
         Ciz
-        Invoke-WebRequest -Uri $Url -OutFile $Dosya -UseBasicParsing -ProxyUseDefaultCredentials -TimeoutSec 600
+        Invoke-WebRequest -Uri $Url -OutFile $Dosya -UseBasicParsing -TimeoutSec 600
         return
     }
     try {
@@ -526,6 +530,16 @@ function Indir([string]$Url, [string]$Hedef) {
         }
     }
     $script:Ilerleme = $null
+    # Son çare: Windows 10/11 ile gelen curl.exe (farklı ağ yığını, proxy'yi kendisi bulur)
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        Uyari 'curl ile deneniyor...'
+        if (Test-Path -LiteralPath $gecici) { Remove-Item -LiteralPath $gecici -Force -ErrorAction SilentlyContinue }
+        & curl.exe -fsSL --retry 2 --connect-timeout 30 -o $gecici $Url
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $gecici)) {
+            Move-Item -LiteralPath $gecici -Destination $Hedef -Force
+            return
+        }
+    }
     if (Test-Path -LiteralPath $gecici) { Remove-Item -LiteralPath $gecici -Force -ErrorAction SilentlyContinue }
     throw "İndirilemedi: $Url`nİnternet bağlantısını ya da okul proxy/güvenlik duvarını kontrol edin.`nİnternet yoksa README'deki 'İnternetsiz kurulum' adımlarına bakın."
 }

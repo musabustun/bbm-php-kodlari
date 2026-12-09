@@ -22,6 +22,8 @@
     function Yaz([string]$Metin, [string]$Renk = 'Gray') { Write-Host "  $Metin" -ForegroundColor $Renk }
 
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+    # Okul proxy'si varsa Windows'taki proxy ayarini oturum kimligiyle kullan
+    try { $vp = [Net.WebRequest]::DefaultWebProxy; if ($vp) { $vp.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } } catch { }
 
     Write-Host ''
     Yaz 'PHP Kodlari - Musab Ustun' 'Cyan'
@@ -41,12 +43,18 @@
         $indi = $false
         for ($deneme = 1; $deneme -le 3 -and -not $indi; $deneme++) {
             try {
-                Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing -ProxyUseDefaultCredentials -TimeoutSec 300
+                Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 300
                 $indi = $true
             } catch {
                 Yaz "Deneme $deneme/3 basarisiz: $($_.Exception.Message)" 'Yellow'
                 Start-Sleep -Seconds (2 * $deneme)
             }
+        }
+        # Son care: Windows 10/11 ile gelen curl.exe
+        if (-not $indi -and (Get-Command curl.exe -ErrorAction SilentlyContinue)) {
+            Yaz 'curl ile deneniyor...' 'Yellow'
+            & curl.exe -fsSL --retry 2 --connect-timeout 30 -o $zip $zipUrl
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $zip)) { $indi = $true }
         }
         if (-not $indi) { throw "Indirilemedi: $zipUrl  (internet baglantisini / okul proxy'sini kontrol edin)" }
 
